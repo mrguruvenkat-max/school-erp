@@ -47,26 +47,26 @@ export default function PrincipalPortal({ user, token, onLogout }) {
     try {
       const resStud = await fetch(`${API_URL}/api/students/list`, { headers });
       const studentsData = await parseResponse(resStud);
-      setStudents(studentsData);
+      setStudents(Array.isArray(studentsData) ? studentsData : []);
 
       const resTeach = await fetch(`${API_URL}/api/academic/teachers`, { headers });
       const teachersData = await parseResponse(resTeach);
-      setTeachers(teachersData);
+      setTeachers(Array.isArray(teachersData) ? teachersData : []);
 
       const resClasses = await fetch(`${API_URL}/api/academic/classes`, { headers });
       const classes = await parseResponse(resClasses);
-      const sortedClasses = [...classes].sort((a, b) => a.id - b.id);
+      const sortedClasses = Array.isArray(classes) ? [...classes].sort((a, b) => a.id - b.id) : [];
       setClassList(sortedClasses);
       if (sortedClasses.length > 0) {
-        setReportClass(sortedClasses[0].id.toString());
+        setReportClass(String(sortedClasses[0].id));
       }
 
       const resNotices = await fetch(`${API_URL}/api/academic/notices`, { headers });
       const noticesData = await parseResponse(resNotices);
-      setNotices(noticesData);
+      setNotices(Array.isArray(noticesData) ? noticesData : []);
 
       setAuditLogs([
-        { id: 1, action: "USER_LOGIN", userRole: user.role, username: user.username, details: "Principal authenticated via SSL Secure Key.", timestamp: new Date().toLocaleString() },
+        { id: 1, action: "USER_LOGIN", userRole: user?.role || "PRINCIPAL", username: user?.username || "principal", details: "Principal authenticated via SSL Secure Key.", timestamp: new Date().toLocaleString() },
         { id: 2, action: "ATTENDANCE_SAVE", userRole: "TEACHER", username: "teacher2", details: "Saved period logs for Class 10. 41 Present, 1 Absent.", timestamp: new Date(Date.now() - 3600000).toLocaleString() },
         { id: 3, action: "REPORT_DOWNLOAD", userRole: "PRINCIPAL", username: "principal1", details: "Generated Guntur Monthly Attendance Excel Report.", timestamp: new Date(Date.now() - 7200000).toLocaleString() }
       ]);
@@ -215,22 +215,24 @@ export default function PrincipalPortal({ user, token, onLogout }) {
 
   // Filtered Student List
   const studentSort = 'asc';
-  const filteredStudents = students.filter(s => {
-    const searchMatch = s.name.toLowerCase().includes(studentSearch.toLowerCase()) || 
-                        s.rollNumber.toLowerCase().includes(studentSearch.toLowerCase()) ||
-                        s.admissionNumber.toLowerCase().includes(studentSearch.toLowerCase());
-    const filterMatch = studentFilter === 'ALL' || s.classId.toString() === studentFilter;
+  const filteredStudents = (Array.isArray(students) ? students : []).filter(s => {
+    const query = studentSearch.toLowerCase();
+    const searchMatch = (s?.name || '').toLowerCase().includes(query) || 
+                        (s?.rollNumber || '').toLowerCase().includes(query) ||
+                        (s?.admissionNumber || '').toLowerCase().includes(query);
+    const filterMatch = studentFilter === 'ALL' || String(s?.classId ?? '') === studentFilter;
     return searchMatch && filterMatch;
   }).sort((a, b) => {
-    if (studentSort === 'asc') return a.name.localeCompare(b.name);
-    return b.name.localeCompare(a.name);
+    if (studentSort === 'asc') return (a?.name || '').localeCompare(b?.name || '');
+    return (b?.name || '').localeCompare(a?.name || '');
   });
 
   // Filtered Teacher List
-  const filteredTeachers = teachers.filter(t => {
-    const searchMatch = t.username.toLowerCase().includes(teacherSearch.toLowerCase()) ||
-                        t.role.toLowerCase().includes(teacherSearch.toLowerCase());
-    return searchMatch;
+  const filteredTeachers = (Array.isArray(teachers) ? teachers : []).filter(t => {
+    const query = teacherSearch.toLowerCase();
+    const displayName = (t?.name || t?.username || '').toLowerCase();
+    const roleName = (t?.role || '').toLowerCase();
+    return displayName.includes(query) || roleName.includes(query);
   });
 
   return (
@@ -553,15 +555,15 @@ export default function PrincipalPortal({ user, token, onLogout }) {
                 <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="bg-slate-50 text-slate-600 border-b border-slate-200 font-bold uppercase">
-                      <th className="px-4 py-3 border border-slate-200">Staff Username</th>
+                      <th className="px-4 py-3 border border-slate-200">Faculty Name</th>
                       <th className="px-4 py-3 border border-slate-200">System Role</th>
                     </tr>
                   </thead>
                   <tbody>
                     {filteredTeachers.map((t) => (
                       <tr key={t.id} className="hover:bg-slate-50/50">
-                        <td className="px-4 py-3 border border-slate-200 font-bold text-slate-850">{t.username}</td>
-                        <td className="px-4 py-3 border border-slate-200 font-bold text-[#0F7A3D]">{t.role.replace(/_/g, ' ')}</td>
+                        <td className="px-4 py-3 border border-slate-200 font-bold text-slate-800">{t.name || t.username || 'N/A'}</td>
+                        <td className="px-4 py-3 border border-slate-200 font-bold text-[#0F7A3D]">{(t.role || 'TEACHER').replace(/_/g, ' ')}</td>
                       </tr>
                     ))}
                     {filteredTeachers.length === 0 && (
@@ -661,7 +663,7 @@ export default function PrincipalPortal({ user, token, onLogout }) {
                       </div>
 
                       <p className="text-xs leading-relaxed text-slate-700 italic font-medium">
-                        "{certResult.certificateText}"
+                        "{certResult.certificateText || `This is to certify that ${certResult.studentName || 'the student'} (Roll No: ${certResult.rollNumber || 'N/A'}), studying in ${certResult.className || 'this school'}, is a bonafide student of this institution. Certificate No: ${certResult.certNo || 'N/A'}.`}"
                       </p>
 
                       <div className="flex justify-between items-center text-[10px] text-slate-450 border-t border-[#E5E7EB] pt-3 font-bold">
